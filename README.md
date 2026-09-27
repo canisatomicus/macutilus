@@ -1,0 +1,59 @@
+# Macutilus
+
+A Nautilus (GNOME Files) inspired file manager for macOS, written in SwiftUI.
+
+## Build & run
+
+Requires macOS 14+ and Xcode / Swift 6.
+
+```sh
+scripts/build-app.sh --run        # release build → build/Macutilus.app, then launch
+scripts/build-app.sh debug --run  # debug build
+```
+
+Copy `build/Macutilus.app` to `/Applications` to keep it. To show the Trash, grant
+Macutilus **Full Disk Access** (System Settings › Privacy & Security).
+
+## Features
+
+- Header bar with back/forward, breadcrumb path bar (click empty space or ⌘L to type a path), search, view toggle, view options and main menu
+- Sidebar: Recent, Starred, Home, standard folders, Trash, your bookmarks (reorderable) and mounted devices with eject
+- Icon grid (Adwaita-style folders, Quick Look thumbnails, zoom with ⌘-scroll / pinch / ⌘± ) and a sortable list view
+- Tabs, multiple windows
+- Copy / cut / paste (interoperates with Finder), drag & drop (⌥ to force copy), rename, new folder, trash, delete permanently, empty trash, all with undo
+- Background operations with a progress popover
+- Search: instant filter of the current folder plus recursive Spotlight results
+- Quick Look with Space, Open With, Open in Terminal, Properties, star files, copy path
+
+## Keyboard shortcuts
+
+Nautilus's Ctrl shortcuts map to ⌘ on the Mac.
+
+| Action | Keys |
+| --- | --- |
+| Open | Return, ⌘↓ |
+| Parent folder | Backspace, ⌘↑ |
+| Back / Forward | ⌘[ / ⌘] |
+| Location entry | ⌘L |
+| Search | ⌘F (Esc to close) |
+| New tab / close tab | ⌘T / ⌘W |
+| Next / previous tab | ⇧⌘] / ⇧⌘[ |
+| New folder | ⇧⌘N |
+| Rename | F2 |
+| Move to Trash | ⌘⌫, Delete (fn⌫) |
+| Delete permanently | ⌥⌘⌫ |
+| Cut / Copy / Paste / Move here | ⌘X / ⌘C / ⌘V / ⌥⌘V |
+| Quick Look | Space |
+| Icons / List | ⌘1 / ⌘2 |
+| Show hidden files | ⇧⌘. |
+| Zoom | ⌘= / ⌘- / ⌘0 |
+| Bookmark location | ⌘D |
+| Properties | ⌘I |
+| Home / Desktop / Documents / Downloads / Recent | ⇧⌘H / ⇧⌘D / ⇧⌘O / ⌥⌘L / ⇧⌘R |
+
+Type letters in a view to jump to a matching file.
+
+## Development hooks
+
+- `MACUTILUS_START=/some/path` opens the first window at that path.
+- `MACUTILUS_SNAPSHOT=/tmp/shot.png` (and optional `MACUTILUS_SNAPSHOT_DELAY=4`) writes a PNG of the window after launch.
