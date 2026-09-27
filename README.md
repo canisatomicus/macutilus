@@ -20,7 +20,7 @@ Macutilus **Full Disk Access** (System Settings › Privacy & Security).
 - Sidebar: Recent, Starred, Home, standard folders, Trash, your bookmarks (reorderable) and mounted devices with eject
 - Icon grid (Adwaita-style folders, Quick Look thumbnails, zoom with ⌘-scroll / pinch / ⌘± ) and a sortable list view
 - Tabs, multiple windows
-- Copy / cut / paste (interoperates with Finder), drag & drop (⌥ to force copy), rename, batch rename (templates with numbering, or find & replace, with live conflict preview), new folder, trash, delete permanently, empty trash, all with undo
+- Copy / cut / paste (interoperates with Finder), drag & drop (⌥ to force copy), rename, batch rename (Nautilus-style templates with numbering, or Midnight Commander-style masks like `*.jpg` → `*.jpeg`, with live conflict preview), new folder, trash, delete permanently, empty trash, all with undo
 - Background operations with a progress popover
 - Search: instant filter of the current folder plus recursive Spotlight results
 - Quick Look with Space, Open With, Open in Terminal, Properties, star files, copy path

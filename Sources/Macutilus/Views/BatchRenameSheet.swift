@@ -45,6 +45,10 @@ struct BatchRenameSheet: View {
                     Label(problems.count == 1 ? first : "\(problems.count) conflicts — \(first)",
                           systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
+                } else if options.mode == .replace && changedCount == 0 && !options.find.isEmpty
+                            && !entries.contains(where: { GlobMask(options.find, matchCase: options.matchCase)?.rename($0.item.name, to: "*") != nil }) {
+                    Text("No names match “\(options.find)”")
+                        .foregroundStyle(.secondary)
                 } else {
                     Text(changedCount == 1 ? "1 item will be renamed" : "\(changedCount) items will be renamed")
                         .foregroundStyle(.secondary)
@@ -61,6 +65,7 @@ struct BatchRenameSheet: View {
         }
         .padding(20)
         .frame(width: 580, height: 540)
+        .onAppear { if options.mode == .replace { focusedField = .find } }
         .onChange(of: options.mode) { _, mode in
             failure = nil
             if mode == .replace { focusedField = .find }
@@ -92,18 +97,25 @@ struct BatchRenameSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 8) {
                 GridRow {
-                    Text("Existing Text").gridColumnAlignment(.trailing)
-                    TextField("Text to find", text: $options.find)
+                    Text("Match Files").gridColumnAlignment(.trailing)
+                    TextField("e.g. *.jpg", text: $options.find)
                         .textFieldStyle(.roundedBorder)
                         .focused($focusedField, equals: .find)
                 }
                 GridRow {
-                    Text("Replace With")
-                    TextField("Replacement", text: $options.replacement)
+                    Text("Rename To")
+                    TextField("e.g. *.jpeg", text: $options.replacement)
                         .textFieldStyle(.roundedBorder)
                 }
             }
-            Toggle("Match case", isOn: $options.matchCase)
+            HStack(alignment: .firstTextBaseline) {
+                Text("**\\*** any text, **?** one character, **[abc]** a set. In “Rename To”, each **\\*** or **?** inserts what it matched, in order; **\\\\1**…**\\\\9** insert a specific match.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Toggle("Match case", isOn: $options.matchCase)
+            }
         }
     }
 
@@ -163,9 +175,9 @@ private struct PreviewRow: View {
                 .fontWeight(entry.isChanged ? .medium : .regular)
                 .foregroundStyle(entry.problem != nil ? .red : (entry.isChanged ? .primary : .secondary))
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if entry.problem != nil {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
-            }
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.red)
+                .opacity(entry.problem != nil ? 1 : 0)
         }
         .lineLimit(1)
         .truncationMode(.middle)
