@@ -14,6 +14,28 @@ scripts/build-app.sh debug --run  # debug build
 Copy `build/Macutilus.app` to `/Applications` to keep it. To show the Trash, grant
 Macutilus **Full Disk Access** (System Settings › Privacy & Security).
 
+## Release build
+
+```sh
+scripts/release.sh
+```
+
+Produces a universal (Apple Silicon + Intel), optimized, stripped app in `dist/`, packaged as
+`Macutilus-<version>.dmg` and `.zip`. The debug symbols are kept separately in
+`Macutilus-<version>.dSYM` for reading crash reports; don't ship it. The version comes from
+`CFBundleShortVersionString` in `Resources/Info.plist`.
+
+Without a Developer ID the app is ad-hoc signed, and macOS on other computers will refuse to
+open it until the user clicks **Open Anyway** in System Settings › Privacy & Security. To
+ship it without that warning (requires a paid Apple Developer account):
+
+```sh
+# once: store notarization credentials (use an app-specific password)
+xcrun notarytool store-credentials macutilus --apple-id you@example.com --team-id TEAMID
+
+DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=macutilus scripts/release.sh
+```
+
 ## Features
 
 - Header bar with back/forward, breadcrumb path bar (click empty space or ⌘L to type a path), search, view toggle, view options and main menu
