@@ -39,6 +39,8 @@ final class BrowserTab: ObservableObject, Identifiable {
     @Published var isEditingLocation = false
     @Published var sheet: TabSheet?
     @Published var scrollTarget: URL?
+    /// Bumped to move keyboard focus to the search field.
+    @Published private(set) var searchFocusRequest = 0
 
     private var searchResults: [FileItem]?
     private(set) var selectionAnchor: URL?
@@ -51,8 +53,6 @@ final class BrowserTab: ObservableObject, Identifiable {
     private var countTask: Task<Void, Never>?
     private var searchTask: Task<Void, Never>?
     private var reloadWork: DispatchWorkItem?
-    private var typeAheadBuffer = ""
-    private var typeAheadTime = Date.distantPast
     private var cancellables = Set<AnyCancellable>()
 
     init(location: Location) {
@@ -286,6 +286,13 @@ final class BrowserTab: ObservableObject, Identifiable {
 
     func toggleSearch() { isSearching ? endSearch() : beginSearch() }
 
+    /// Typing in the file view starts a search with what was typed, like Nautilus.
+    func typeIntoSearch(_ characters: String) {
+        beginSearch()
+        searchText += characters
+        searchFocusRequest += 1
+    }
+
     /// Filters the current folder instantly, then merges recursive Spotlight results.
     private func runSearch() {
         searchTask?.cancel()
@@ -357,19 +364,6 @@ final class BrowserTab: ObservableObject, Identifiable {
         }
         cursor = target
         scrollTarget = target
-    }
-
-    func typeAhead(_ characters: String) {
-        let now = Date()
-        if now.timeIntervalSince(typeAheadTime) > 1 { typeAheadBuffer = "" }
-        typeAheadTime = now
-        typeAheadBuffer += characters.lowercased()
-        if let match = displayedItems.first(where: { $0.name.lowercased().hasPrefix(typeAheadBuffer) }) {
-            selection = [match.id]
-            selectionAnchor = match.id
-            cursor = match.id
-            scrollTarget = match.id
-        }
     }
 
     // MARK: Opening
@@ -572,7 +566,7 @@ final class BrowserTab: ObservableObject, Identifiable {
             } else if press.modifiers.isDisjoint(with: [.control, .option]),
                       let character = press.characters.first,
                       character.isLetter || character.isNumber || character.isPunctuation {
-                typeAhead(press.characters)
+                typeIntoSearch(press.characters)
             } else {
                 return .ignored
             }

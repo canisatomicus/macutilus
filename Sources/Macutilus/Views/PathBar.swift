@@ -37,6 +37,14 @@ struct PathBar: View {
             }
         }
         .onAppear { fieldFocused = true }
+        .onChange(of: tab.searchFocusRequest) { fieldFocused = true }
+        .onChange(of: fieldFocused) { _, focused in
+            // Focusing selects the whole query; put the caret at the end so typing continues it.
+            guard focused else { return }
+            DispatchQueue.main.async {
+                (NSApp.keyWindow?.firstResponder as? NSTextView)?.moveToEndOfDocument(nil)
+            }
+        }
     }
 
     // MARK: Location entry
