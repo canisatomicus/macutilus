@@ -43,9 +43,7 @@ struct ItemContextMenu: View {
         }
 
         Divider()
-        if let single {
-            Button("Rename…") { tab.promptRename(single) }
-        }
+        Button("Rename…") { tab.promptRename(targets) }
         if tab.isTrash {
             Button("Delete Permanently…") { tab.deletePermanently(targets) }
         } else {

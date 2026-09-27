@@ -155,6 +155,20 @@ final class OperationCenter: ObservableObject {
         return destination
     }
 
+    func batchRename(_ renames: [(from: URL, to: URL)], undoManager: UndoManager?) throws {
+        guard !renames.isEmpty else { return }
+        try FileOps.batchRename(renames)
+        let inverse = renames.map { (from: $0.to, to: $0.from) }
+        undoManager?.registerUndo(withTarget: self) { _ in
+            do {
+                try FileOps.batchRename(inverse)
+            } catch {
+                Dialogs.showError(title: "Unable to undo rename", message: error.localizedDescription)
+            }
+        }
+        undoManager?.setActionName("Rename \(renames.count) Items")
+    }
+
     func createFolder(named name: String, in parent: URL, undoManager: UndoManager?) throws -> URL {
         let url = parent.appendingPathComponent(name).normalized
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)

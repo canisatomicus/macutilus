@@ -39,8 +39,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Debug aid: renders the frontmost window (including the toolbar) to a PNG.
     private static func snapshotKeyWindow(to path: String) {
-        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
-              let frameView = window.contentView?.superview,
+        guard let mainWindow = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil && $0.sheetParent == nil }),
+              let frameView = (mainWindow.attachedSheet ?? mainWindow).contentView?.superview,
               let rep = frameView.bitmapImageRepForCachingDisplay(in: frameView.bounds) else { return }
         frameView.cacheDisplay(in: frameView.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))

@@ -67,6 +67,8 @@ struct BrowserView: View {
                            initialName: item.name,
                            directory: item.url.deletingLastPathComponent(),
                            originalName: item.name) { try tab.rename(item, to: $0) }
+        case .batchRename(let items):
+            BatchRenameSheet(items: items) { try tab.batchRename($0) }
         case .newFolder(let directory):
             NameEntrySheet(title: "New Folder",
                            actionTitle: "Create",

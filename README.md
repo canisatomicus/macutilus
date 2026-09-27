@@ -20,7 +20,7 @@ Macutilus **Full Disk Access** (System Settings › Privacy & Security).
 - Sidebar: Recent, Starred, Home, standard folders, Trash, your bookmarks (reorderable) and mounted devices with eject
 - Icon grid (Adwaita-style folders, Quick Look thumbnails, zoom with ⌘-scroll / pinch / ⌘± ) and a sortable list view
 - Tabs, multiple windows
-- Copy / cut / paste (interoperates with Finder), drag & drop (⌥ to force copy), rename, new folder, trash, delete permanently, empty trash, all with undo
+- Copy / cut / paste (interoperates with Finder), drag & drop (⌥ to force copy), rename, batch rename (templates with numbering, or find & replace, with live conflict preview), new folder, trash, delete permanently, empty trash, all with undo
 - Background operations with a progress popover
 - Search: instant filter of the current folder plus recursive Spotlight results
 - Quick Look with Space, Open With, Open in Terminal, Properties, star files, copy path
@@ -39,7 +39,7 @@ Nautilus's Ctrl shortcuts map to ⌘ on the Mac.
 | New tab / close tab | ⌘T / ⌘W |
 | Next / previous tab | ⇧⌘] / ⇧⌘[ |
 | New folder | ⇧⌘N |
-| Rename | F2 |
+| Rename (batch rename with several selected) | F2 |
 | Move to Trash | ⌘⌫, Delete (fn⌫) |
 | Delete permanently | ⌥⌘⌫ |
 | Cut / Copy / Paste / Move here | ⌘X / ⌘C / ⌘V / ⌥⌘V |
@@ -52,6 +52,12 @@ Nautilus's Ctrl shortcuts map to ⌘ on the Mac.
 | Home / Desktop / Documents / Downloads / Recent | ⇧⌘H / ⇧⌘D / ⇧⌘O / ⌥⌘L / ⇧⌘R |
 
 Type letters in a view to jump to a matching file.
+
+## Tests
+
+```sh
+swift test
+```
 
 ## Development hooks
 

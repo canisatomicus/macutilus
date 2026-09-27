@@ -4,12 +4,14 @@ import Combine
 
 enum TabSheet: Identifiable {
     case rename(FileItem)
+    case batchRename([FileItem])
     case newFolder(URL)
     case properties([FileItem])
 
     var id: String {
         switch self {
         case .rename(let item): "rename:\(item.url.path)"
+        case .batchRename(let items): "batch:" + items.map(\.url.path).joined(separator: "|")
         case .newFolder(let url): "new:\(url.path)"
         case .properties(let items): "props:" + items.map(\.url.path).joined(separator: "|")
         }
@@ -480,9 +482,14 @@ final class BrowserTab: ObservableObject, Identifiable {
         OperationCenter.shared.deletePermanently(items.map(\.url)) { [weak self] in self?.reload() }
     }
 
-    func promptRename(_ target: FileItem? = nil) {
-        guard let item = target ?? selectedItems.first else { return }
-        sheet = .rename(item)
+    /// One item gets the simple rename dialog, several get batch rename.
+    func promptRename(_ targets: [FileItem]? = nil) {
+        let list = targets ?? selectedItems
+        if list.count > 1 {
+            sheet = .batchRename(list)
+        } else if let item = list.first {
+            sheet = .rename(item)
+        }
     }
 
     func rename(_ item: FileItem, to newName: String) throws {
@@ -492,6 +499,19 @@ final class BrowserTab: ObservableObject, Identifiable {
             AppSettings.shared.setStarred([url], true)
         }
         didCreate([url])
+    }
+
+    func batchRename(_ entries: [BatchRename.Entry]) throws {
+        let renames = entries.filter(\.isChanged).map { entry in
+            (from: entry.item.url,
+             to: entry.item.url.deletingLastPathComponent().appendingPathComponent(entry.newName).normalized)
+        }
+        try OperationCenter.shared.batchRename(renames, undoManager: undoManager)
+        let settings = AppSettings.shared
+        let starredRenames = renames.filter { settings.isStarred($0.from) }
+        settings.setStarred(starredRenames.map(\.from), false)
+        settings.setStarred(starredRenames.map(\.to), true)
+        didCreate(renames.map(\.to))
     }
 
     func promptNewFolder() {
