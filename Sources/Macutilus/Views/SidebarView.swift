@@ -18,14 +18,14 @@ struct SidebarView: View {
                 row(.recent)
                 row(.starred)
                     .dropDestination(for: URL.self) { urls, _ in
-                        settings.setStarred(urls, true)
+                        settings.setStarred(DragSession.resolve(urls), true)
                         return true
                     }
                 folderRow(SpecialFolders.home)
                 ForEach(SpecialFolders.places, id: \.self) { folderRow($0) }
                 row(.at(SpecialFolders.trash))
                     .dropDestination(for: URL.self) { urls, _ in
-                        OperationCenter.shared.trash(urls, undoManager: window.undoManager) { tab.reload() }
+                        OperationCenter.shared.trash(DragSession.resolve(urls), undoManager: window.undoManager) { tab.reload() }
                         return true
                     }
             }

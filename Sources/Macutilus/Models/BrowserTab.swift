@@ -424,7 +424,7 @@ final class BrowserTab: ObservableObject, Identifiable {
     @discardableResult
     func handleDrop(_ urls: [URL], onto destination: URL?) -> Bool {
         guard let destination = (destination ?? folderURL)?.normalized else { return false }
-        let sources = urls.map(\.normalized).filter { $0 != destination }
+        let sources = DragSession.resolve(urls).map(\.normalized).filter { $0 != destination }
         guard !sources.isEmpty else { return false }
         let mode: TransferMode
         if NSEvent.modifierFlags.contains(.option) {

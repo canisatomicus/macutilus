@@ -24,6 +24,7 @@ struct IconGridView: View {
                         }
                     }
                     .padding(padding)
+                    .modifier(SelectionDragContainer(tab: tab))
                     .frame(minHeight: geometry.size.height, alignment: .top)
                     .contentShape(Rectangle())
                     .onTapGesture {
@@ -60,7 +61,7 @@ struct IconGridView: View {
             focused = true
             tab.click(item)
         })
-        .onDrag { NSItemProvider(object: item.url as NSURL) }
+        .modifier(SelectionDraggable(item: item))
         .contextMenu { ItemContextMenu(tab: tab, targets: tab.contextTargets(for: item)) }
     }
 
@@ -82,6 +83,34 @@ struct IconGridView: View {
         default: return tab.handleKey(press)
         }
         return .handled
+    }
+}
+
+/// Dragging a selected item drags the whole selection. Multi-item drags need macOS 26;
+/// older systems fall back to dragging just the item under the cursor.
+private struct SelectionDragContainer: ViewModifier {
+    @ObservedObject var tab: BrowserTab
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            content
+                .dragContainer(for: URL.self, itemID: \.self) { ids in ids }
+                .dragContainerSelection(tab.selectedItems.map(\.id))
+        } else {
+            content
+        }
+    }
+}
+
+private struct SelectionDraggable: ViewModifier {
+    let item: FileItem
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            content.draggable(containerItemID: item.id)
+        } else {
+            content.onDrag { NSItemProvider(object: item.url as NSURL) }
+        }
     }
 }
 

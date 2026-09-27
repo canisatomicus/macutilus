@@ -42,7 +42,10 @@ struct FileListView: View {
             } rows: {
                 ForEach(tab.displayedItems) { item in
                     TableRow(item)
-                        .itemProvider { NSItemProvider(object: item.url as NSURL) }
+                        .itemProvider {
+                            DragSession.begin(tab.contextTargets(for: item).map(\.url))
+                            return NSItemProvider(object: item.url as NSURL)
+                        }
                         .dropDestination(for: URL.self) { urls in
                             tab.handleDrop(urls, onto: item.isFolder ? item.url : nil)
                         }

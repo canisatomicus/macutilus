@@ -41,3 +41,17 @@ final class ClipboardState: ObservableObject {
         !cutURLs.isEmpty && cutURLs.contains(url) && cutChangeCount == NSPasteboard.general.changeCount
     }
 }
+
+/// Files dragged out of the list view. SwiftUI's Table declares file URLs on the drag
+/// pasteboard but never fills them in for drops inside the app, so in-app drop targets
+/// arrive empty. The table records what it is dragging and empty drops fall back to it.
+@MainActor
+enum DragSession {
+    private static var urls: [URL] = []
+
+    static func begin(_ urls: [URL]) { self.urls = urls }
+
+    static func resolve(_ dropped: [URL]) -> [URL] {
+        dropped.isEmpty ? urls : dropped
+    }
+}
