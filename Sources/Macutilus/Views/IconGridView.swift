@@ -6,6 +6,7 @@ struct IconGridView: View {
     @ObservedObject private var clipboard = ClipboardState.shared
     @FocusState private var focused: Bool
     @State private var columnCount = 4
+    @State private var viewportHeight: CGFloat = 0
 
     private var iconSize: CGFloat { settings.iconSize }
     private var cellWidth: CGFloat { max(iconSize + 36, 92) }
@@ -37,14 +38,18 @@ struct IconGridView: View {
                     if let target { proxy.scrollTo(target) }
                 }
             }
-            .onAppear { updateColumns(geometry.size.width) }
+            .onAppear {
+                updateColumns(geometry.size.width)
+                viewportHeight = geometry.size.height
+            }
             .onChange(of: geometry.size.width) { _, width in updateColumns(width) }
+            .onChange(of: geometry.size.height) { _, height in viewportHeight = height }
             .onChange(of: iconSize) { updateColumns(geometry.size.width) }
         }
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
-        .onKeyPress(phases: .down, action: handleKey)
+        .onKeyPress(phases: [.down, .repeat], action: handleKey)
         .onAppear { focused = true }
     }
 
@@ -70,6 +75,13 @@ struct IconGridView: View {
         columnCount = max(1, Int(available / (cellWidth + spacing)))
     }
 
+    /// Number of whole rows that fit in the viewport. Row height is estimated from the
+    /// icon size plus cell padding and two lines of label text.
+    private var rowsPerPage: Int {
+        let rowHeight = iconSize + 46 + 10
+        return max(1, Int((viewportHeight - padding * 2) / rowHeight))
+    }
+
     private func handleKey(_ press: KeyPress) -> KeyPress.Result {
         guard !press.modifiers.contains(.command) else { return .ignored }
         let extend = press.modifiers.contains(.shift)
@@ -80,7 +92,12 @@ struct IconGridView: View {
         case .downArrow: tab.moveCursor(by: columnCount, extend: extend)
         case .home: tab.moveCursor(by: -tab.displayedItems.count, extend: extend)
         case .end: tab.moveCursor(by: tab.displayedItems.count, extend: extend)
-        default: return tab.handleKey(press)
+        case .pageUp: tab.moveCursor(by: -columnCount * rowsPerPage, extend: extend)
+        case .pageDown: tab.moveCursor(by: columnCount * rowsPerPage, extend: extend)
+        default:
+            // Only navigation keys auto-repeat; holding Return or Delete must not act repeatedly.
+            if press.phase == .repeat { return .handled }
+            return tab.handleKey(press)
         }
         return .handled
     }
