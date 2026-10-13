@@ -44,6 +44,32 @@ enum SortChoice: String, CaseIterable, Identifiable {
     }
 }
 
+/// Stores a sort order as a string like "name:asc" so it can be persisted per folder.
+enum SortCoding {
+    private static let keys: [(String, PartialKeyPath<FileItem>)] = [
+        ("name", \FileItem.name), ("modified", \FileItem.sortDate), ("size", \FileItem.sortSize), ("kind", \FileItem.kind),
+    ]
+
+    static func encode(_ comparators: [KeyPathComparator<FileItem>]) -> String? {
+        guard let first = comparators.first,
+              let key = keys.first(where: { $0.1 == first.keyPath })?.0 else { return nil }
+        return key + (first.order == .forward ? ":asc" : ":desc")
+    }
+
+    static func decode(_ string: String) -> [KeyPathComparator<FileItem>]? {
+        let parts = string.split(separator: ":")
+        guard parts.count == 2 else { return nil }
+        let order: SortOrder = parts[1] == "asc" ? .forward : .reverse
+        switch parts[0] {
+        case "name": return [KeyPathComparator(\.name, comparator: .localizedStandard, order: order)]
+        case "modified": return [KeyPathComparator(\.sortDate, order: order)]
+        case "size": return [KeyPathComparator(\.sortSize, order: order)]
+        case "kind": return [KeyPathComparator(\.kind, comparator: .localizedStandard, order: order)]
+        default: return nil
+        }
+    }
+}
+
 @MainActor
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()
@@ -62,6 +88,9 @@ final class AppSettings: ObservableObject {
     @Published private(set) var starred: Set<String> {
         didSet { defaults.set(Array(starred), forKey: "starred") }
     }
+    private var folderSorts: [String: String] {
+        didSet { defaults.set(folderSorts, forKey: "folderSorts") }
+    }
 
     private init() {
         showHidden = defaults.bool(forKey: "showHidden")
@@ -70,6 +99,7 @@ final class AppSettings: ObservableObject {
         zoomIndex = defaults.object(forKey: "zoomIndex") as? Int ?? Self.defaultZoom
         bookmarks = (defaults.stringArray(forKey: "bookmarks") ?? []).map { URL(fileURLWithPath: $0).normalized }
         starred = Set(defaults.stringArray(forKey: "starred") ?? [])
+        folderSorts = defaults.dictionary(forKey: "folderSorts") as? [String: String] ?? [:]
     }
 
     var iconSize: CGFloat {
@@ -88,6 +118,16 @@ final class AppSettings: ObservableObject {
             if isStarred { updated.insert(url.normalized.path) } else { updated.remove(url.normalized.path) }
         }
         starred = updated
+    }
+
+    func sortOrder(for location: Location) -> [KeyPathComparator<FileItem>] {
+        folderSorts[location.settingsKey].flatMap(SortCoding.decode) ?? SortChoice.nameAscending.comparators
+    }
+
+    func setSortOrder(_ comparators: [KeyPathComparator<FileItem>], for location: Location) {
+        let encoded = SortCoding.encode(comparators)
+        let isDefault = encoded == SortCoding.encode(SortChoice.nameAscending.comparators)
+        folderSorts[location.settingsKey] = isDefault ? nil : encoded
     }
 
     func addBookmark(_ url: URL) {

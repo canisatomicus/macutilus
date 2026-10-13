@@ -28,8 +28,11 @@ final class BrowserTab: ObservableObject, Identifiable {
     @Published private(set) var items: [FileItem] = []
     @Published private(set) var displayedItems: [FileItem] = []
     @Published var selection: Set<URL> = []
-    @Published var sortOrder: [KeyPathComparator<FileItem>] = SortChoice.nameAscending.comparators {
-        didSet { refreshDisplayed() }
+    @Published var sortOrder: [KeyPathComparator<FileItem>] {
+        didSet {
+            if !isRestoringSort { AppSettings.shared.setSortOrder(sortOrder, for: location) }
+            refreshDisplayed()
+        }
     }
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
@@ -43,6 +46,7 @@ final class BrowserTab: ObservableObject, Identifiable {
     @Published private(set) var searchFocusRequest = 0
 
     private var searchResults: [FileItem]?
+    private var isRestoringSort = false
     private(set) var selectionAnchor: URL?
     private(set) var cursor: URL?
     private var pendingSelection: Set<URL> = []
@@ -58,6 +62,7 @@ final class BrowserTab: ObservableObject, Identifiable {
     init(location: Location) {
         self.location = location
         let settings = AppSettings.shared
+        sortOrder = settings.sortOrder(for: location)
         settings.$showHidden.dropFirst()
             .merge(with: settings.$foldersFirst.dropFirst())
             .sink { [weak self] _ in DispatchQueue.main.async { self?.refreshDisplayed() } }
@@ -155,6 +160,9 @@ final class BrowserTab: ObservableObject, Identifiable {
 
     private func setLocation(_ newLocation: Location, select: URL?) {
         location = newLocation
+        isRestoringSort = true
+        sortOrder = AppSettings.shared.sortOrder(for: newLocation)
+        isRestoringSort = false
         searchTask?.cancel()
         isSearching = false
         searchText = ""

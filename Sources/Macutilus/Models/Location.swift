@@ -13,6 +13,15 @@ enum Location: Hashable {
         return nil
     }
 
+    /// Key for per-location preferences stored in user defaults.
+    var settingsKey: String {
+        switch self {
+        case .recent: "recent:"
+        case .starred: "starred:"
+        case .folder(let url): url.path
+        }
+    }
+
     var title: String {
         switch self {
         case .recent: "Recent"
