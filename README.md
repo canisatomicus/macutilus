@@ -1,7 +1,8 @@
 # Macutilus
 
-A Nautilus (GNOME Files) inspired file manager for macOS, written in SwiftUI.
+A Nautilus (GNOME Files) inspired file manager for macOS with support for tabs, searches, cut/paste operations, and sFTP.
 
+![Mandatory Screenshot](macutilus.png)
 ## Build & run
 
 Requires macOS 14+ and Xcode / Swift 6.
