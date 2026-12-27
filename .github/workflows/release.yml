@@ -11,7 +11,9 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-26 # the macOS 26 SDK is needed to compile multi-item drags
+    # The macOS 26 SDK is needed to compile multi-item drags. Intel because the arm64
+    # runners were out of capacity; the app is built universal either way.
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
