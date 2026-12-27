@@ -28,21 +28,17 @@ struct PathBar: View {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
             TextField("Search \(tab.location.title)", text: $tab.searchText)
                 .textFieldStyle(.plain)
-                .focused($fieldFocused)
+                .background(TextFieldFocuser(request: tab.searchFocusRequest))
                 .onExitCommand { tab.endSearch() }
+                .onSubmit { tab.focusFiles() }
+                .onKeyPress(.downArrow) {
+                    tab.focusFiles()
+                    return .handled
+                }
             if !tab.searchText.isEmpty {
                 Button { tab.searchText = "" } label: { Image(systemName: "xmark.circle.fill") }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
-            }
-        }
-        .onAppear { fieldFocused = true }
-        .onChange(of: tab.searchFocusRequest) { fieldFocused = true }
-        .onChange(of: fieldFocused) { _, focused in
-            // Focusing selects the whole query; put the caret at the end so typing continues it.
-            guard focused else { return }
-            DispatchQueue.main.async {
-                (NSApp.keyWindow?.firstResponder as? NSTextView)?.moveToEndOfDocument(nil)
             }
         }
     }
@@ -133,6 +129,53 @@ struct PathBar: View {
             result.append(Segment(title: component, icon: nil, url: base))
         }
         return result
+    }
+}
+
+/// Focuses the text field it is the background of, on appearance and whenever `request` changes.
+/// `@FocusState` can't take focus from the window's content for a field in the toolbar.
+private struct TextFieldFocuser: NSViewRepresentable {
+    let request: Int
+
+    func makeNSView(context: Context) -> FocuserView { FocuserView() }
+
+    func updateNSView(_ view: FocuserView, context: Context) {
+        guard view.request != request else { return }
+        view.request = request
+        view.focusField()
+    }
+
+    final class FocuserView: NSView {
+        var request: Int?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window != nil { focusField() }
+        }
+
+        func focusField() {
+            // The field may not be in the window until this update is over.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let window = self.window, let field = self.nearestField() else { return }
+                if field.currentEditor() == nil { window.makeFirstResponder(field) }
+                // Focusing selects the whole query; put the caret at the end so typing continues it.
+                field.currentEditor()?.selectedRange = NSRange(location: field.stringValue.utf16.count, length: 0)
+            }
+        }
+
+        private func nearestField() -> NSTextField? {
+            var ancestor = superview
+            while let view = ancestor {
+                if let field = Self.editableField(in: view) { return field }
+                ancestor = view.superview
+            }
+            return nil
+        }
+
+        private static func editableField(in view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField, field.isEditable { return field }
+            return view.subviews.lazy.compactMap { editableField(in: $0) }.first
+        }
     }
 }
 

@@ -43,35 +43,66 @@ final class DirectoryWatcher {
 }
 
 enum Spotlight {
+    /// Cancelling the task stops the query and returns no results.
     @MainActor
     static func query(predicate: NSPredicate, scopes: [Any], sortKey: String? = nil, limit: Int) async -> [URL] {
-        await withCheckedContinuation { continuation in
-            let query = NSMetadataQuery()
-            query.predicate = predicate
-            query.searchScopes = scopes
-            if let sortKey {
-                query.sortDescriptors = [NSSortDescriptor(key: sortKey, ascending: false)]
-            }
-            var observer: NSObjectProtocol?
-            observer = NotificationCenter.default.addObserver(
-                forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main
-            ) { _ in
-                query.disableUpdates()
-                query.stop()
-                var urls: [URL] = []
-                for index in 0..<min(query.resultCount, limit) {
-                    if let item = query.result(at: index) as? NSMetadataItem,
-                       let path = item.value(forAttribute: NSMetadataItemPathKey) as? String {
-                        urls.append(URL(fileURLWithPath: path).normalized)
-                    }
+        let query = NSMetadataQuery()
+        query.predicate = predicate
+        query.searchScopes = scopes
+        if let sortKey {
+            query.sortDescriptors = [NSSortDescriptor(key: sortKey, ascending: false)]
+        }
+        let run = Run(query: query, limit: limit)
+        return await withTaskCancellationHandler {
+            await run.results()
+        } onCancel: {
+            Task { @MainActor in run.finish([]) }
+        }
+    }
+
+    @MainActor
+    private final class Run {
+        private let query: NSMetadataQuery
+        private let limit: Int
+        private var observer: NSObjectProtocol?
+        private var continuation: CheckedContinuation<[URL], Never>?
+
+        init(query: NSMetadataQuery, limit: Int) {
+            self.query = query
+            self.limit = limit
+        }
+
+        func results() async -> [URL] {
+            if Task.isCancelled { return [] }
+            return await withCheckedContinuation { continuation in
+                self.continuation = continuation
+                observer = NotificationCenter.default.addObserver(
+                    forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.collect() }
                 }
-                if let observer { NotificationCenter.default.removeObserver(observer) }
-                continuation.resume(returning: urls)
+                if !query.start() { finish([]) }
             }
-            if !query.start() {
-                if let observer { NotificationCenter.default.removeObserver(observer) }
-                continuation.resume(returning: [])
+        }
+
+        private func collect() {
+            query.disableUpdates()
+            var urls: [URL] = []
+            for index in 0..<min(query.resultCount, limit) {
+                if let item = query.result(at: index) as? NSMetadataItem,
+                   let path = item.value(forAttribute: NSMetadataItemPathKey) as? String {
+                    urls.append(URL(fileURLWithPath: path).normalized)
+                }
             }
+            finish(urls)
+        }
+
+        func finish(_ urls: [URL]) {
+            guard let continuation else { return }
+            self.continuation = nil
+            query.stop()
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            continuation.resume(returning: urls)
         }
     }
 
@@ -88,6 +119,8 @@ enum Spotlight {
             .replacingOccurrences(of: "*", with: "\\*")
             .replacingOccurrences(of: "?", with: "\\?")
         let predicate = NSPredicate(format: "%K LIKE[cd] %@", NSMetadataItemFSNameKey, "*\(escaped)*")
-        return await query(predicate: predicate, scopes: [folder], limit: 500)
+        // Spotlight's order is arbitrary: look at more matches than are shown, to keep the nearest.
+        let urls = await query(predicate: predicate, scopes: [folder], limit: 5000)
+        return Array(SearchRanking.nearestFirst(urls, to: folder, url: \.self).prefix(500))
     }
 }

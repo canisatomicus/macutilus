@@ -69,7 +69,12 @@ struct FileListView: View {
             .onChange(of: tab.scrollTarget) { _, target in
                 if let target { proxy.scrollTo(target) }
             }
-            .onAppear { focused = true }
+            // The view reappears when results do; don't take focus from the search field.
+            .onAppear {
+                // The table can't take focus until it is in the window.
+                DispatchQueue.main.async { if !tab.isSearching { focused = true } }
+            }
+            .onChange(of: tab.viewFocusRequest) { focused = true }
         }
     }
 }

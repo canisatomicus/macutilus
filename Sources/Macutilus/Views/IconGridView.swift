@@ -50,7 +50,9 @@ struct IconGridView: View {
         .focused($focused)
         .focusEffectDisabled()
         .onKeyPress(phases: [.down, .repeat], action: handleKey)
-        .onAppear { focused = true }
+        // The view reappears when results do; don't take focus from the search field.
+        .onAppear { if !tab.isSearching { focused = true } }
+        .onChange(of: tab.viewFocusRequest) { focused = true }
     }
 
     private func cell(for item: FileItem) -> some View {

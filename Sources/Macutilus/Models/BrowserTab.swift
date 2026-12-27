@@ -44,8 +44,13 @@ final class BrowserTab: ObservableObject, Identifiable {
     @Published var scrollTarget: URL?
     /// Bumped to move keyboard focus to the search field.
     @Published private(set) var searchFocusRequest = 0
+    /// Bumped to give keyboard focus back to the file view when a search ends.
+    @Published private(set) var viewFocusRequest = 0
 
+    /// Nil until the first results for the current search are in.
     private var searchResults: [FileItem]?
+    /// The query typed but not searched yet, while waiting for typing to pause.
+    private var pendingQuery: String?
     private var isRestoringSort = false
     private(set) var selectionAnchor: URL?
     private(set) var cursor: URL?
@@ -101,7 +106,7 @@ final class BrowserTab: ObservableObject, Identifiable {
     var statusText: String? {
         let selected = selectedItems
         if selected.isEmpty {
-            if hasActiveSearch { return displayedItems.count == 1 ? "1 result" : "\(displayedItems.count) results" }
+            if hasActiveSearch, searchResults != nil { return displayedItems.count == 1 ? "1 result" : "\(displayedItems.count) results" }
             return nil
         }
         if selected.count == 1 {
@@ -164,6 +169,7 @@ final class BrowserTab: ObservableObject, Identifiable {
         sortOrder = AppSettings.shared.sortOrder(for: newLocation)
         isRestoringSort = false
         searchTask?.cancel()
+        if isSearching { viewFocusRequest += 1 }
         isSearching = false
         searchText = ""
         searchResults = nil
@@ -268,16 +274,23 @@ final class BrowserTab: ObservableObject, Identifiable {
 
     func refreshDisplayed() {
         let settings = AppSettings.shared
-        var list = hasActiveSearch ? (searchResults ?? []) : items
+        let results = hasActiveSearch ? searchResults : nil
+        var list = results ?? items
         if !settings.showHidden { list.removeAll { $0.isHidden } }
         list.sort(using: sortOrder)
         if settings.foldersFirst {
             list = list.filter(\.isFolder) + list.filter { !$0.isFolder }
         }
+        if results != nil, let folderURL {
+            list = SearchRanking.nearestFirst(list, to: folderURL, url: \.url)
+        }
         displayedItems = list
     }
 
     // MARK: Search
+
+    /// How long typing must pause before the search runs.
+    private static let searchDelay = Duration.milliseconds(100)
 
     func beginSearch() {
         isEditingLocation = false
@@ -290,6 +303,7 @@ final class BrowserTab: ObservableObject, Identifiable {
         searchText = ""
         searchResults = nil
         refreshDisplayed()
+        viewFocusRequest += 1
     }
 
     func toggleSearch() { isSearching ? endSearch() : beginSearch() }
@@ -301,25 +315,50 @@ final class BrowserTab: ObservableObject, Identifiable {
         searchFocusRequest += 1
     }
 
-    /// Filters the current folder instantly, then merges recursive Spotlight results.
+    /// Moves keyboard focus from the search field to the files, selecting the first if none is.
+    func focusFiles() {
+        // Don't select from the previous results when the key comes right after typing.
+        if let pendingQuery { filterCurrentFolder(pendingQuery) }
+        guard !displayedItems.isEmpty else { return }
+        moveCursor(by: 0, extend: false)
+        viewFocusRequest += 1
+    }
+
+    /// Letters, digits and punctuation typed outside a text field go to the search.
+    func handleTyping(_ press: KeyPress) -> KeyPress.Result {
+        guard press.modifiers.isDisjoint(with: [.command, .control, .option]),
+              let character = press.characters.first,
+              character.isLetter || character.isNumber || character.isPunctuation else { return .ignored }
+        typeIntoSearch(press.characters)
+        return .handled
+    }
+
+    private func filterCurrentFolder(_ query: String) {
+        pendingQuery = nil
+        searchResults = items.filter { $0.name.localizedCaseInsensitiveContains(query) }
+        refreshDisplayed()
+    }
+
+    /// Once typing pauses, filters the current folder and then merges recursive Spotlight results.
     private func runSearch() {
         searchTask?.cancel()
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        pendingQuery = nil
         guard isSearching, !query.isEmpty else {
             searchResults = nil
             refreshDisplayed()
             return
         }
-        searchResults = items.filter { $0.name.localizedCaseInsensitiveContains(query) }
-        refreshDisplayed()
-        guard let root = folderURL else { return }
+        pendingQuery = query
         searchTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(300))
-            if Task.isCancelled { return }
+            try? await Task.sleep(for: Self.searchDelay)
+            guard let self, !Task.isCancelled else { return }
+            self.filterCurrentFolder(query)
+            guard let root = self.folderURL else { return }
             let urls = await Spotlight.search(name: query, in: root)
             if Task.isCancelled { return }
             let found = await DirectoryLoader.items(for: urls)
-            guard let self, !Task.isCancelled else { return }
+            if Task.isCancelled { return }
             var merged = self.searchResults ?? []
             var seen = Set(merged.map(\.id))
             for item in found where seen.insert(item.id).inserted {
@@ -554,6 +593,9 @@ final class BrowserTab: ObservableObject, Identifiable {
 
     static let f2Key = String(Character(UnicodeScalar(UInt32(NSF2FunctionKey))!))
 
+    /// The Backspace key sends U+007F, but SwiftUI's `.delete` is U+0008.
+    static let backspaceKey = KeyEquivalent("\u{7F}")
+
     /// Keys shared by the grid and list views (Nautilus bindings).
     func handleKey(_ press: KeyPress) -> KeyPress.Result {
         if press.modifiers.contains(.command) { return .ignored }
@@ -562,8 +604,13 @@ final class BrowserTab: ObservableObject, Identifiable {
             open()
         case .space:
             toggleQuickLook()
-        case .delete:
-            goUp()
+        case .delete, Self.backspaceKey:
+            if hasActiveSearch {
+                searchText.removeLast()
+                searchFocusRequest += 1
+            } else {
+                goUp()
+            }
         case .deleteForward:
             trash()
         case .escape:
@@ -571,12 +618,8 @@ final class BrowserTab: ObservableObject, Identifiable {
         default:
             if press.characters == Self.f2Key {
                 promptRename()
-            } else if press.modifiers.isDisjoint(with: [.control, .option]),
-                      let character = press.characters.first,
-                      character.isLetter || character.isNumber || character.isPunctuation {
-                typeIntoSearch(press.characters)
             } else {
-                return .ignored
+                return handleTyping(press)
             }
         }
         return .handled

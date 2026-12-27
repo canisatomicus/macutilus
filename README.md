@@ -69,7 +69,8 @@ Nautilus's Ctrl shortcuts map to ⌘ on the Mac.
 | Parent folder | Backspace, ⌘↑ |
 | Back / Forward | ⌘[ / ⌘] |
 | Location entry | ⌘L |
-| Search | ⌘F (Esc to close) |
+| Search | ⌘F or start typing (Esc to close) |
+| From the search to the files | ↓, Return |
 | New tab / close tab | ⌘T / ⌘W |
 | Next / previous tab | ⇧⌘] / ⇧⌘[ |
 | New folder | ⇧⌘N |

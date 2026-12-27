@@ -57,6 +57,7 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .onKeyPress(phases: .down, action: tab.handleTyping)
     }
 
     private func row(_ location: Location) -> some View {
