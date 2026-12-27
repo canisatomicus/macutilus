@@ -36,6 +36,18 @@ xcrun notarytool store-credentials macutilus --apple-id you@example.com --team-i
 DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=macutilus scripts/release.sh
 ```
 
+### Publishing on GitHub
+
+Pushing a version tag makes GitHub Actions test, build and publish a release with the `.dmg`
+and `.zip` (see `.github/workflows/release.yml`). Set `CFBundleShortVersionString` in
+`Resources/Info.plist` first and commit it; the tag must match.
+
+```sh
+git push origin main
+git tag v0.1.0
+git push origin v0.1.0
+```
+
 ## Features
 
 - Header bar with back/forward, breadcrumb path bar (click empty space or ⌘L to type a path), search, view toggle, view options and main menu
